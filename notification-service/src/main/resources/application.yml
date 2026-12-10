@@ -1,0 +1,50 @@
+server:
+  port: 8085
+  error:
+    include-message: always
+spring:
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: 5672
+    username: guest
+    password: guest
+    connection-timeout: 2000
+    listener:
+      simple:
+        default-requeue-rejected: false   # un message invalide n'est pas rejoué à l'infini
+  # ---- E-mail (SMTP). Gmail : activer la validation en 2 étapes puis créer un "mot de passe d'application" ----
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 8000
+      mail.smtp.timeout: 8000
+      mail.smtp.writetimeout: 8000
+
+# ---- Destinataires réels de la démo ----
+notif:
+  email:
+    to: ${NOTIF_EMAIL_TO:felhinagham885@gmail.com}
+    from-name: Smart Healthcare
+  sms:
+    to: ${NOTIF_SMS_TO:+21626321268}
+    # twilio | smsgate | none   (none = SMS simulé, enregistré seulement dans le tableau de bord)
+    provider: ${SMS_PROVIDER:none}
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      from: ${TWILIO_FROM:}
+    # Application Android "SMS Gateway" (https://sms-gate.app) : le téléphone envoie les SMS lui-même
+    smsgate:
+      url: ${SMSGATE_URL:https://api.sms-gate.app/3rdparty/v1/message}
+      username: ${SMSGATE_USERNAME:}
+      password: ${SMSGATE_PASSWORD:}
+  # Anti-spam : un même événement pour un même patient n'est réellement renvoyé qu'après ce délai (secondes)
+  anti-spam-seconds: ${NOTIF_ANTISPAM:60}
+  # Service REST : sert à afficher le nom du patient dans les messages
+  rest-url: ${REST_URL:http://localhost:8082}

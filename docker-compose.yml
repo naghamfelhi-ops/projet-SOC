@@ -1,0 +1,89 @@
+# Lance toute la plateforme :  docker compose up --build
+# Client web : http://localhost:3000 | Gateway : http://localhost:8080 | RabbitMQ (interface) : http://localhost:15672 (guest/guest)
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+  soap-service:
+    build: { context: ., dockerfile: soap-service/Dockerfile }
+    ports: ["8081:8081"]
+  rest-service:
+    build: { context: ., dockerfile: rest-service/Dockerfile }
+    ports: ["8082:8082"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}   # adresse mise dans les QR codes des PDF
+      NOTIF_URL: http://notification-service:8085
+    depends_on: { rabbitmq: { condition: service_healthy } }
+  graphql-service:
+    build: { context: ., dockerfile: graphql-service/Dockerfile }
+    ports: ["8083:8083"]
+  grpc-service:
+    build: { context: ., dockerfile: grpc-service/Dockerfile }
+    ports: ["9090:9090"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      SIM_ENABLED: "1"
+      SIM_CRISE_INTERVAL: "0"      # mettre 120 pour une crise automatique toutes les 2 min
+      NOTIF_URL: http://notification-service:8085
+      ORCH_URL: http://orchestrator:8084
+    depends_on: { rabbitmq: { condition: service_healthy } }
+  notification-service:
+    build: { context: ., dockerfile: notification-service/Dockerfile }
+    ports: ["8085:8085"]
+    environment:
+      RABBIT_HOST: rabbitmq
+      REST_URL: http://rest-service:8082
+      # ---- Envoi réel : valeurs lues dans le fichier .env (voir .env.example) ----
+      NOTIF_EMAIL_TO: ${NOTIF_EMAIL_TO:-felhinagham885@gmail.com}
+      NOTIF_SMS_TO: ${NOTIF_SMS_TO:-+21626321268}
+      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      SMS_PROVIDER: ${SMS_PROVIDER:-none}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      SMSGATE_USERNAME: ${SMSGATE_USERNAME:-}
+      SMSGATE_PASSWORD: ${SMSGATE_PASSWORD:-}
+    depends_on: { rabbitmq: { condition: service_healthy } }
+  orchestrator:
+    build: { context: ., dockerfile: orchestrator/Dockerfile }
+    ports: ["8084:8084"]
+    environment:
+      SOAP_URL: http://soap-service:8081/soap/cnam
+      REST_URL: http://rest-service:8082
+      GRAPHQL_URL: http://graphql-service:8083/graphql
+      GRPC_HOST: grpc-service
+      GATEWAY_URL: http://api-gateway:8080
+      RABBIT_HOST: rabbitmq
+      NOTIF_URL: http://notification-service:8085
+      ALERT_TRANSPORT: broker          # broker (RabbitMQ) ou grpc (flux gRPC direct)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # optionnel : active le vrai LLM
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      soap-service: { condition: service_started }
+      rest-service: { condition: service_started }
+      graphql-service: { condition: service_started }
+      grpc-service: { condition: service_started }
+  api-gateway:
+    build: { context: ., dockerfile: api-gateway/Dockerfile }
+    ports: ["${GATEWAY_PORT:-8080}:8080"]
+    environment:
+      REST_URL: http://rest-service:8082
+      GRAPHQL_URL: http://graphql-service:8083
+      ORCH_URL: http://orchestrator:8084
+      NOTIF_URL: http://notification-service:8085
+    depends_on: [orchestrator, notification-service]
+  web-client:
+    build: { context: ., dockerfile: web-client/Dockerfile }
+    ports: ["3000:3000"]
+    depends_on: [api-gateway]
+    environment:
+      GATEWAY_URL: http://localhost:${GATEWAY_PORT:-8080}/api

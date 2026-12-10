@@ -1,0 +1,39 @@
+server:
+  port: 8080
+jwt:
+  secret: ${JWT_SECRET:change-me-please-use-a-long-secret-key-32-chars-min}
+spring:
+  cloud:
+    gateway:
+      routes:
+        # Service REST : /api/rest/xxx  ->  /api/xxx
+        - id: rest
+          uri: ${REST_URL:http://localhost:8082}
+          predicates: [ "Path=/api/rest/**" ]
+          filters: [ "RewritePath=/api/rest/(?<s>.*), /api/$\\{s}" ]
+        # Vérification publique des documents (QR code) : pas de jeton nécessaire
+        - id: verify
+          uri: ${REST_URL:http://localhost:8082}
+          predicates: [ "Path=/api/verify/**" ]
+        # Service GraphQL : requêtes / mutations (HTTP)
+        - id: graphql
+          uri: ${GRAPHQL_URL:http://localhost:8083}
+          predicates: [ "Path=/api/graphql" ]
+          filters: [ "SetPath=/graphql" ]
+        # Service GraphQL : abonnements temps réel (WebSocket). L'en-tête Origin est retiré pour la poignée de main.
+        - id: graphql-ws
+          uri: ${GRAPHQL_URL:http://localhost:8083}
+          predicates: [ "Path=/api/graphql-ws" ]
+          filters: [ "SetPath=/graphql", "RemoveRequestHeader=Origin" ]
+        # 5e service : notifications (REST) et signalisation de la téléconsultation (WebSocket)
+        - id: notifications
+          uri: ${NOTIF_URL:http://localhost:8085}
+          predicates: [ "Path=/api/notifications/**" ]
+        - id: visio
+          uri: ${NOTIF_URL:http://localhost:8085}
+          predicates: [ "Path=/api/ws-visio" ]
+          filters: [ "SetPath=/ws/visio", "RemoveRequestHeader=Origin" ]
+        # Orchestrateur (pont SOAP + gRPC + workflow + FHIR + PDF) et assistant
+        - id: orchestrateur
+          uri: ${ORCH_URL:http://localhost:8084}
+          predicates: [ "Path=/api/orchestrateur/**,/api/assistant/**" ]

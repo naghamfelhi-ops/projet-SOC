@@ -1,0 +1,31 @@
+server:
+  port: 8084
+  error:
+    include-message: always
+spring:
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: 5672
+    username: guest
+    password: guest
+    connection-timeout: 2000
+    listener:
+      simple:
+        default-requeue-rejected: false
+# Adresses des services (surchargées par docker-compose)
+urls:
+  soap: ${SOAP_URL:http://localhost:8081/soap/cnam}
+  rest: ${REST_URL:http://localhost:8082}
+  graphql: ${GRAPHQL_URL:http://localhost:8083/graphql}
+  gateway: ${GATEWAY_URL:http://localhost:8080}
+  notifications: ${NOTIF_URL:http://localhost:8085}
+grpc:
+  host: ${GRPC_HOST:localhost}
+  port: ${GRPC_PORT:9090}
+# Comment l'orchestrateur reçoit les alertes : "broker" (RabbitMQ, par défaut) ou "grpc" (flux gRPC direct)
+alerts:
+  transport: ${ALERT_TRANSPORT:broker}
+# Assistant : si la clé est vide, l'assistant utilise un mode "règles" sans LLM
+llm:
+  api-key: ${ANTHROPIC_API_KEY:}
+  model: ${LLM_MODEL:claude-sonnet-5-5}
