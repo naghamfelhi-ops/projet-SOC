@@ -1,0 +1,271 @@
+
+asyncapi: 3.0.0
+
+info:
+  title: Smart Healthcare - Notification Service
+  version: 1.0.0
+  description: >
+    Contrat evenementiel du notification-service.
+    Le service consomme les evenements metier via RabbitMQ
+    et declenche les notifications SMS et/ou Email.
+
+servers:
+  rabbitmq:
+    host: localhost:5672
+    protocol: amqp
+    description: RabbitMQ message broker
+    bindings:
+      amqp:
+        exchange:
+          name: health.events
+          type: topic
+          durable: true
+          autoDelete: false
+
+channels:
+
+  alertCritical:
+    address: alert.critical
+    description: Alerte medicale critique.
+    bindings:
+      amqp:
+        queue:
+          name: notification.queue
+          durable: true
+          exclusive: false
+          autoDelete: false
+    messages:
+      alertCriticalMessage:
+        $ref: '#/components/messages/AlertCritical'
+
+  alertWarning:
+    address: alert.warning
+    description: Avertissement medical precoce.
+    messages:
+      alertWarningMessage:
+        $ref: '#/components/messages/AlertWarning'
+
+  interventionCreated:
+    address: intervention.created
+    description: Creation d'une intervention d'urgence.
+    messages:
+      interventionCreatedMessage:
+        $ref: '#/components/messages/InterventionCreated'
+
+  interventionUpdated:
+    address: intervention.updated
+    description: Mise a jour d'une intervention.
+    messages:
+      interventionUpdatedMessage:
+        $ref: '#/components/messages/InterventionUpdated'
+
+  documentSent:
+    address: document.sent
+    description: Envoi d'un document medical.
+    messages:
+      documentSentMessage:
+        $ref: '#/components/messages/DocumentSent'
+
+  rdvBooked:
+    address: rdv.booked
+    description: Confirmation d'un rendez-vous.
+    messages:
+      rdvBookedMessage:
+        $ref: '#/components/messages/RdvBooked'
+
+  rdvMoved:
+    address: rdv.moved
+    description: Deplacement d'un rendez-vous.
+    messages:
+      rdvMovedMessage:
+        $ref: '#/components/messages/RdvMoved'
+
+  rdvCancelled:
+    address: rdv.cancelled
+    description: Annulation d'un rendez-vous.
+    messages:
+      rdvCancelledMessage:
+        $ref: '#/components/messages/RdvCancelled'
+
+  surgeryScheduled:
+    address: chirurgie.scheduled
+    description: Programmation d'une chirurgie.
+    messages:
+      surgeryScheduledMessage:
+        $ref: '#/components/messages/SurgeryScheduled'
+
+operations:
+
+  receiveCriticalAlert:
+    action: receive
+    channel:
+      $ref: '#/channels/alertCritical'
+
+  receiveWarningAlert:
+    action: receive
+    channel:
+      $ref: '#/channels/alertWarning'
+
+  receiveInterventionCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/interventionCreated'
+
+  receiveInterventionUpdated:
+    action: receive
+    channel:
+      $ref: '#/channels/interventionUpdated'
+
+  receiveDocumentSent:
+    action: receive
+    channel:
+      $ref: '#/channels/documentSent'
+
+  receiveAppointmentBooked:
+    action: receive
+    channel:
+      $ref: '#/channels/rdvBooked'
+
+  receiveAppointmentMoved:
+    action: receive
+    channel:
+      $ref: '#/channels/rdvMoved'
+
+  receiveAppointmentCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/rdvCancelled'
+
+  receiveSurgeryScheduled:
+    action: receive
+    channel:
+      $ref: '#/channels/surgeryScheduled'
+
+components:
+
+  messages:
+
+    AlertCritical:
+      name: AlertCritical
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          type:
+            type: string
+            description: Type d'alerte medicale
+          valeur:
+            type: string
+            description: Valeur detectee
+
+    AlertWarning:
+      name: AlertWarning
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          valeur:
+            type: string
+
+    InterventionCreated:
+      name: InterventionCreated
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          ambulance:
+            type: string
+          etaMinutes:
+            type: [string, number]
+          type:
+            type: string
+
+    InterventionUpdated:
+      name: InterventionUpdated
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          etape:
+            type: string
+
+    DocumentSent:
+      name: DocumentSent
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          titre:
+            type: string
+          medecin:
+            type: string
+          code:
+            type: string
+
+    RdvBooked:
+      name: RdvBooked
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          medecin:
+            type: string
+          specialite:
+            type: string
+          date:
+            type: string
+
+    RdvMoved:
+      name: RdvMoved
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          medecin:
+            type: string
+          date:
+            type: string
+
+    RdvCancelled:
+      name: RdvCancelled
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          medecin:
+            type: string
+          date:
+            type: string
+
+    SurgeryScheduled:
+      name: SurgeryScheduled
+      contentType: application/json
+      payload:
+        type: object
+        properties:
+          patientId:
+            type: string
+          intitule:
+            type: string
+          date:
+            type: string
+          medecin:
+            type: string
+          consignes:
+            type: string

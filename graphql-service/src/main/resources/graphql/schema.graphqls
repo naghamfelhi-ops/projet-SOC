@@ -1,4 +1,5 @@
 # ===== Service 3 : Tableau de bord médical (GraphQL) - SDL =====
+
 enum Risque { FAIBLE MOYEN ELEVE }
 
 type Query {
